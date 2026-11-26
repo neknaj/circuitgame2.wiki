@@ -141,4 +141,19 @@ AMD Radeon 860M と Vulkan で、32レーンずつ束ねる GPU 版と、64レ�
 | 最長の依存経路 | 24段 | 21段 |
 | 起動プログラムの結果取り込み | 82,894 tick | 82,894 tick |
 
-Z3 でフェッチの有効条件と命令語を全入力で照合した。別に、Core の厳格 S 式解析と NOR 評価を呼ぶ RV64IM ELF から12ビット入力の ROM を生成した。この ROM は60,505 NORで、全4,096語を ELF から変換したバイト列と照合した。セルフホスト用 ROM の値を検証した段階で、CPU への接続は進行中である。[ROM 生成のコミット](https://github.com/neknaj/run_baremetal_rust_ncg2_cpu/commit/0b8ceac)
+Z3 でフェッチの有効条件と命令語を全入力で照合した。別に、Core の厳格 S 式解析と NOR 評価を呼ぶ RV64IM ELF から12ビット入力の ROM を生成した。この ROM は60,505 NORで、全4,096語を ELF から変換したバイト列と照合した。その後、小型の Core ELF を CPU 上で実行し、15,309,127 tick で全14,233件の PC 遷移と終了結果が QEMU と一致した。後者は疎実行器で実行し、先頭14,500 tick の公開出力は標準 VM と照合した。[小型 ELF の検証記録](https://github.com/neknaj/run_baremetal_rust_ncg2_cpu/blob/dc42be4/doc/selfhost.md#qemu-の-pc-遷移との照合) · [ROM 生成のコミット](https://github.com/neknaj/run_baremetal_rust_ncg2_cpu/commit/0b8ceac)
+
+## RV64 の UART ブート待機処理
+
+ヘッダと機械語2語を同じ UART 波形で送り、各語の ACK を確認してから次の語を送った。組み込み ROM の待機ループでは、STATUS に対する明示的なビット検査を、値 `0` と `1` の比較に置き換えた。通常のペイロード受信では1語あたり2命令を省ける。
+
+| 指標 | 変更前 | 変更後 |
+| --- | ---: | ---: |
+| 最後の2回の ACK の間隔 | 11,396 tick | 9,324 tick |
+| RAM から起動したアプリの結果を読むまで | 46,763 tick | 38,475 tick |
+| ROM の命令バイト数 | 108 | 104 |
+| システム全体の NOR | 72,704 | 72,720 |
+
+CPU repo の `29d24e6` と `8188a17` を比較した。回路設定、ペイロード、ホストによる送信順序と ACK 待ちは同じ。最後の ACK 間隔の差は2,072 tick。総計には初回のペイロードをポーリングする時点の変化も含むため、この総計の17.7%削減は、この小型入力の結果である。[旧版の起動条件](https://github.com/neknaj/run_baremetal_rust_ncg2_cpu/blob/29d24e6/doc/uart-boot.md#uart-からアプリを起動する結合試験) · [新版と検証手順](https://github.com/neknaj/run_baremetal_rust_ncg2_cpu/blob/8188a170ddb19c399a263971078845283a34513f/doc/uart-boot.md#uart-からアプリを起動する結合試験)
+
+実 MMIO の STATUS が0から3に収まることと、全4値で新旧の待機・読出し・停止の判断が一致することを Z3 で照合した。新版は小アプリの実行試験で、標準 VM と疎実行器の全 tick の公開出力、RAM への書き込みと ACK の順序、最終 RAM を比較した。
