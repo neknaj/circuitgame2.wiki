@@ -130,3 +130,15 @@ AMD Radeon 860M と Vulkan で、32レーンずつ束ねる GPU 版と、64レ�
 4,096ゲート・131,072ケースでは、再計測でも GPU 8.000 ms、CPU 12.150 ms で、GPU が両回とも約1.5倍速かった。他の8条件では両回とも CPU が速かった。GPU の初回セットアップは約598 ms、その後の各条件のセットアップは約138〜203 msで、いずれも表の時間とは別に測った。最大条件のセットアップで転送した配線表と公開出力の添字は32,784バイト。
 
 環境は Windows 11、Ryzen AI 7 350、Radeon 860M、Vulkan ドライバー `25.20.64 (LLPC)`、Rust 1.99.1 の release ビルド。シェーダー単体の実行時間と、GPU 内のクリアやコピーの転送量は未測定。 [Core の配線配置と形式検証](https://github.com/neknaj/circuitgame2-core/pull/57) · [Vulkan の実装](https://github.com/neknaj/circuitgame2-gui/pull/8)
+
+## RV64 起動 ROM の回路規模
+
+起動 ELF のバイト列を固定し、各出力ビットで共通する NOR を共有した。Core `92a09047` が展開した `firmware-fetch` を比較した。
+
+| 指標 | 変更前 | 変更後 |
+| --- | ---: | ---: |
+| フェッチに含まれる NOR | 14,463個 | 1,450個 |
+| 最長の依存経路 | 24段 | 21段 |
+| 起動プログラムの結果取り込み | 82,894 tick | 82,894 tick |
+
+Z3 でフェッチの有効条件と命令語を全入力で照合した。別に、Core の厳格 S 式解析と NOR 評価を呼ぶ RV64IM ELF から12ビット入力の ROM を生成した。この ROM は60,505 NORで、全4,096語を ELF から変換したバイト列と照合した。セルフホスト用 ROM の値を検証した段階で、CPU への接続は進行中である。[ROM 生成のコミット](https://github.com/neknaj/run_baremetal_rust_ncg2_cpu/commit/0b8ceac)
